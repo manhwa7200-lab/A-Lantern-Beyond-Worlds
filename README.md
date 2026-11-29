@@ -3,7 +3,7 @@
 Small pixel-art story game (Ren'Py). Prototype of chapter 1.
 
 ## Build
-Push to `main` (or run **Actions > Build game > Run workflow**).
+Upload `site.zip` (or run **Actions > Unpack site.zip and build > Run workflow**).
 Download the result from the run's **Artifacts**:
 - `DesperateCheats-windows`  test build for PC
 - `DesperateCheats-android`  APK (experimental job)
@@ -15,5 +15,6 @@ See `docs/route-map.md`.
 `python3 tools/art/generate_placeholder_art.py`
 
 ## Update by zip
-Put a file named `update.zip` (containing a `game/` folder) in the repo root.
-The `Unpack update.zip` workflow unpacks it and starts a build.
+Upload `site.zip` (containing `game/`, `tools/`, `docs/`...) to the repo root.
+The `Unpack site.zip and build` workflow unpacks it, commits, and builds.
+The workflow file itself (`.github/workflows/build.yml`) is created by hand once.

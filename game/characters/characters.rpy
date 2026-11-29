@@ -1,0 +1,7 @@
+define sara   = Character("Sara",   color="#e8a0ba")
+define mark   = Character("Mark",   color="#8fb8de")
+define leo    = Character("Leo",    color="#a3d9a5")
+define daniel = Character("Daniel", color="#d9c27a")
+define elena  = Character("Elena",  color="#d9a0d0")
+define mia    = Character("Mia",    color="#f0b090")
+define daughter = Character("Daughter", color="#b0a0e8")
