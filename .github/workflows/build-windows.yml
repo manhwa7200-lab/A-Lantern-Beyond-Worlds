@@ -1,57 +1,58 @@
-name: Build Windows
+name: Build Windows desktop build
 
-# Run by hand (Actions > Build Windows > Run workflow),
-# or started automatically by the "Unzip site.zip" workflow.
-# The build only starts after every pre-build check is green.
+# Started by unzip.yml after site.zip is unpacked, or manually via "Run workflow".
+# Produces a folder with the game jar + assets and a play.bat (needs Java 8+ installed on the PC).
 on:
   workflow_dispatch:
 
-env:
-  RENPY_VERSION: "8.3.4"      # change here to use another Ren'Py version
-  SDL_VIDEODRIVER: dummy
-  SDL_AUDIODRIVER: dummy
-
 jobs:
-  check:
-    name: Pre-build checks
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Check project files (folders, art, labels, characters, images)
-        run: python3 tools/ci/check_project.py
-      - name: Assemble project
-        run: bash tools/ci/assemble_project.sh
-      - name: Ren'Py lint (script syntax and logic)
-        run: |
-          set +e
-          "$SDK/renpy.sh" "$PROJ" lint 2>&1 | tee lint.txt
-          status=${PIPESTATUS[0]}
-          if [ "$status" -ne 0 ] || grep -qE "Traceback|Exception|Could not parse|Parsing the script failed" lint.txt; then
-            echo "::error::Ren'Py lint found a serious problem (see log above)"
-            exit 1
-          fi
-          echo "Lint finished without serious problems."
-
   build:
-    name: Windows build
-    needs: check
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Assemble project
-        run: bash tools/ci/assemble_project.sh
-      - name: Build Windows package
+
+      - name: Check the project is present
+        id: chk
         run: |
-          "$SDK/renpy.sh" "$SDK/launcher" distribute "$PROJ" --package win --destination "$PWD/.work/dist"
-      - name: Verify output
-        run: |
-          ls -la .work/dist
-          ls .work/dist/*.zip
-      - uses: actions/upload-artifact@v4
+          if [ -f settings.gradle ] && [ -d desktop ] && [ -d core ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Project files not found yet - skipping."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.chk.outputs.ok == 'true'
         with:
-          name: DesperateCheats-windows
-          path: .work/dist/**
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v3
+        if: steps.chk.outputs.ok == 'true'
+        with:
+          gradle-version: 8.4
+
+      - name: Build desktop jar
+        if: steps.chk.outputs.ok == 'true'
+        run: gradle :desktop:dist --stacktrace
+
+      - name: Assemble play folder
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          mkdir -p stage/assets
+          cp desktop/build/libs/LanternBeyondWorlds.jar stage/
+          cp -r assets/. stage/assets/
+          printf '@echo off\r\ncd /d "%%~dp0assets"\r\njava -jar "..\\LanternBeyondWorlds.jar"\r\npause\r\n' > stage/play.bat
+
+      - name: Upload build
+        if: steps.chk.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: lantern-beyond-worlds-windows
+          path: stage
+          if-no-files-found: error
