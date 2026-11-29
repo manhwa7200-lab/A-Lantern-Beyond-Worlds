@@ -1,0 +1,161 @@
+name: Build Android
+
+# Run by hand (Actions > Build Android > Run workflow),
+# or started automatically by the "Unzip site.zip" workflow.
+# The build only starts after every pre-build check is green.
+on:
+  workflow_dispatch:
+
+env:
+  RENPY_VERSION: "8.3.4"      # change here to use another Ren'Py version
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  check:
+    name: Pre-build checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Check project files (folders, art, labels, characters, images, android.json)
+        run: python3 tools/ci/check_project.py --android
+      - name: Check signing key secret (ANDROID_KEYSTORE_BASE64)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then
+            echo "::warning::Secret ANDROID_KEYSTORE_BASE64 is not set. A temporary key will be used."
+            exit 0
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/check.keystore"
+          keytool -list -alias android -keystore "$RUNNER_TEMP/check.keystore" -storepass android > "$RUNNER_TEMP/ks.txt" 2>&1 || true
+          cat "$RUNNER_TEMP/ks.txt"
+          grep -q PrivateKeyEntry "$RUNNER_TEMP/ks.txt" || { echo "::error::The signing key secret is broken or has the wrong alias/password"; exit 1; }
+          echo "Signing key secret is valid."
+      - name: Assemble project
+        run: bash tools/ci/assemble_project.sh
+      - name: Ren'Py lint (script syntax and logic)
+        run: |
+          set +e
+          "$SDK/renpy.sh" "$PROJ" lint 2>&1 | tee lint.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] || grep -qE "Traceback|Exception|Could not parse|Parsing the script failed" lint.txt; then
+            echo "::error::Ren'Py lint found a serious problem (see log above)"
+            exit 1
+          fi
+          echo "Lint finished without serious problems."
+
+  build:
+    name: Android APK
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Assemble project
+        run: bash tools/ci/assemble_project.sh
+      - name: Download Android support (RAPT)
+        run: |
+          curl -fL "https://www.renpy.org/dl/$RENPY_VERSION/renpy-$RENPY_VERSION-rapt.zip" -o .work/rapt.zip
+          unzip -q .work/rapt.zip -d "$SDK"
+          ls -la "$SDK/rapt"
+      - name: Create RAPT helper
+        run: |
+          cat > "$RUNNER_TEMP/rapt.sh" <<'HELPER'
+          #!/usr/bin/env bash
+          # Runs rapt/android.py with Ren'Py's own Python and the module paths it needs.
+          set -e
+          cd "$SDK/rapt"
+          exec "$SDK/lib/py3-linux-x86_64/python" -c "
+          import os, sys, runpy
+          sdk = os.environ['SDK']
+          sys.path[:0] = [sdk, sdk + '/rapt', sdk + '/rapt/buildlib']
+          sys.argv = ['android.py'] + sys.argv[1:]
+          runpy.run_path('android.py', run_name='__main__')
+          " "$@"
+          HELPER
+          chmod +x "$RUNNER_TEMP/rapt.sh"
+      - name: Install Android SDK
+        run: yes | "$RUNNER_TEMP/rapt.sh" installsdk
+      - name: Use my signing key (secret ANDROID_KEYSTORE_BASE64)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$SDK/rapt/android.keystore"
+            cp "$SDK/rapt/android.keystore" "$SDK/rapt/bundle.keystore"
+            echo "Signing key installed."
+          else
+            echo "No secret found, using the key Ren'Py generated."
+          fi
+      - name: Configure and build APK
+        run: |
+          mkdir -p .work/diag
+          cp tools/ci/android.json "$PROJ/android.json"
+          # the Android build looks for the keys inside the project folder
+          cp "$SDK/rapt/android.keystore" "$PROJ/android.keystore"
+          cp "$SDK/rapt/bundle.keystore" "$PROJ/bundle.keystore"
+          set +e
+          "$SDK/renpy.sh" "$SDK/launcher" android_build "$PROJ" 2>&1 | tee .work/diag/android_build.log
+          status=${PIPESTATUS[0]}
+          echo "android_build exit status: $status"
+          exit $status
+      - name: Verify APK exists
+        run: |
+          find .work -name '*.apk' -print | tee .work/diag/apks.txt
+          test -s .work/diag/apks.txt || { echo "::error::No APK was produced"; exit 1; }
+      - name: Full diagnosis (always runs)
+        if: always()
+        run: |
+          set +e
+          mkdir -p .work/diag
+          {
+            echo "===== versions"
+            java -version 2>&1
+            "$SDK/lib/py3-linux-x86_64/python" --version 2>&1
+            echo "===== rapt folder"
+            ls -la "$SDK/rapt" 2>&1
+            echo "===== project folder"
+            ls -la "$PROJ" 2>&1
+            echo "===== android.json"
+            cat "$PROJ/android.json" 2>&1
+            echo "===== keystores"
+            ls -la "$SDK/rapt"/*.keystore "$PROJ"/*.keystore 2>&1
+            keytool -list -keystore "$PROJ/android.keystore" -storepass android 2>&1
+            echo "===== local.properties (passwords hidden)"
+            find "$SDK/rapt" "$PROJ" -maxdepth 3 -name local.properties 2>/dev/null | while read f; do
+              echo "--- $f"; sed -E 's/(password[^=]*=).*/\1***/' "$f"
+            done
+            echo "===== android sdk folder"
+            ls "$SDK/rapt/android-sdk" 2>&1
+            echo "===== apk / aab files found"
+            find "$SDK" "$PROJ" \( -name '*.apk' -o -name '*.aab' \) 2>/dev/null
+            echo "===== Ren'Py logs"
+            for f in "$PROJ/log.txt" "$PROJ/errors.txt" "$PROJ/traceback.txt" "$SDK/launcher/log.txt" "$SDK/launcher/errors.txt"; do
+              if [ -f "$f" ]; then echo "--- $f"; tail -n 60 "$f"; fi
+            done
+          } > .work/diag/diagnose.txt 2>&1
+          cat .work/diag/diagnose.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-diagnostics
+          path: .work/diag/**
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DesperateCheats-android
+          path: |
+            .work/**/*.apk
+          if-no-files-found: error

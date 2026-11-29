@@ -1,0 +1,57 @@
+name: Build Windows
+
+# Run by hand (Actions > Build Windows > Run workflow),
+# or started automatically by the "Unzip site.zip" workflow.
+# The build only starts after every pre-build check is green.
+on:
+  workflow_dispatch:
+
+env:
+  RENPY_VERSION: "8.3.4"      # change here to use another Ren'Py version
+  SDL_VIDEODRIVER: dummy
+  SDL_AUDIODRIVER: dummy
+
+jobs:
+  check:
+    name: Pre-build checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Check project files (folders, art, labels, characters, images)
+        run: python3 tools/ci/check_project.py
+      - name: Assemble project
+        run: bash tools/ci/assemble_project.sh
+      - name: Ren'Py lint (script syntax and logic)
+        run: |
+          set +e
+          "$SDK/renpy.sh" "$PROJ" lint 2>&1 | tee lint.txt
+          status=${PIPESTATUS[0]}
+          if [ "$status" -ne 0 ] || grep -qE "Traceback|Exception|Could not parse|Parsing the script failed" lint.txt; then
+            echo "::error::Ren'Py lint found a serious problem (see log above)"
+            exit 1
+          fi
+          echo "Lint finished without serious problems."
+
+  build:
+    name: Windows build
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Assemble project
+        run: bash tools/ci/assemble_project.sh
+      - name: Build Windows package
+        run: |
+          "$SDK/renpy.sh" "$SDK/launcher" distribute "$PROJ" --package win --destination "$PWD/.work/dist"
+      - name: Verify output
+        run: |
+          ls -la .work/dist
+          ls .work/dist/*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DesperateCheats-windows
+          path: .work/dist/**

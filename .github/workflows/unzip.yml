@@ -1,7 +1,7 @@
 name: Unzip site.zip
 
 # Upload site.zip to the repo root. It is unpacked, committed, deleted,
-# and then the "Build game" workflow is started automatically.
+# and then both build workflows are started (each one checks first).
 on:
   push:
     paths:
@@ -28,7 +28,9 @@ jobs:
           git add -A
           git commit -m "Unpack site.zip" || echo "nothing to commit"
           git push
-      - name: Start build
+      - name: Start both builds
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh workflow run build.yml --ref main
+        run: |
+          gh workflow run build-windows.yml --ref main
+          gh workflow run build-android.yml --ref main
