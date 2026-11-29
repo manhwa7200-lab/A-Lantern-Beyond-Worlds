@@ -1,0 +1,34 @@
+name: Unzip site.zip
+
+# Upload site.zip to the repo root. It is unpacked, committed, deleted,
+# and then the "Build game" workflow is started automatically.
+on:
+  push:
+    paths:
+      - "site.zip"
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Unpack and commit
+        run: |
+          unzip -o site.zip -d .
+          rm -f site.zip
+          rm -rf __MACOSX
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Unpack site.zip" || echo "nothing to commit"
+          git push
+      - name: Start build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run build.yml --ref main

@@ -1,15 +1,9 @@
-name: Unpack site.zip and build
+name: Build game
 
-# Upload site.zip to the repo root: it is unpacked, committed, then the game is built.
-# You can also run it by hand: Actions > Unpack site.zip and build > Run workflow.
+# Run by hand (Actions > Build game > Run workflow),
+# or started automatically by the "Unzip site.zip" workflow.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - "site.zip"
-
-permissions:
-  contents: write
 
 env:
   RENPY_VERSION: "8.3.4"      # change here to use another Ren'Py version
@@ -17,31 +11,8 @@ env:
   SDL_AUDIODRIVER: dummy
 
 jobs:
-  unpack:
-    name: Unpack site.zip
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-      - name: Unpack and commit (only if site.zip exists)
-        run: |
-          if [ -f site.zip ]; then
-            unzip -o site.zip -d .
-            rm -f site.zip
-            rm -rf __MACOSX
-            git config user.name "github-actions"
-            git config user.email "github-actions@users.noreply.github.com"
-            git add -A
-            git commit -m "Unpack site.zip" || echo "nothing to commit"
-            git push
-          else
-            echo "No site.zip, skipping unpack."
-          fi
-
   windows:
     name: Windows build
-    needs: unpack
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -59,7 +30,6 @@ jobs:
 
   android:
     name: Android APK (experimental)
-    needs: unpack
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -77,10 +47,24 @@ jobs:
           curl -fL "https://www.renpy.org/dl/$RENPY_VERSION/renpy-$RENPY_VERSION-rapt.zip" -o .work/rapt.zip
           unzip -q .work/rapt.zip -d "$SDK"
           ls -la "$SDK/rapt"
-      - name: Install Android SDK
+      - name: Create RAPT helper
         run: |
+          cat > "$RUNNER_TEMP/rapt.sh" <<'HELPER'
+          #!/usr/bin/env bash
+          # Runs rapt/android.py with Ren'Py's own Python and the module paths it needs.
+          set -e
           cd "$SDK/rapt"
-          yes | PYTHONPATH="$SDK" "$SDK/lib/py3-linux-x86_64/python" android.py installsdk
+          exec "$SDK/lib/py3-linux-x86_64/python" -c "
+          import os, sys, runpy
+          sdk = os.environ['SDK']
+          sys.path[:0] = [sdk, sdk + '/rapt', sdk + '/rapt/buildlib']
+          sys.argv = ['android.py'] + sys.argv[1:]
+          runpy.run_path('android.py', run_name='__main__')
+          " "$@"
+          HELPER
+          chmod +x "$RUNNER_TEMP/rapt.sh"
+      - name: Install Android SDK
+        run: yes | "$RUNNER_TEMP/rapt.sh" installsdk
       - name: Use my signing key (secret ANDROID_KEYSTORE_BASE64)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -95,9 +79,8 @@ jobs:
       - name: Configure and build APK
         run: |
           cp tools/ci/android.json "$PROJ/android.json"
-          PY="$SDK/lib/py3-linux-x86_64/python"
           "$SDK/renpy.sh" "$SDK/launcher" android_build "$PROJ" assembleRelease || \
-            (cd "$SDK/rapt" && PYTHONPATH="$SDK" "$PY" android.py build "$PROJ" release)
+            "$RUNNER_TEMP/rapt.sh" build "$PROJ" release
       - uses: actions/upload-artifact@v4
         with:
           name: DesperateCheats-android
