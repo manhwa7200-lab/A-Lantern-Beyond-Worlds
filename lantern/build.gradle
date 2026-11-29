@@ -1,0 +1,20 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.1.4'
+    }
+}
+
+allprojects {
+    ext {
+        gdxVersion = '1.12.1'
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
