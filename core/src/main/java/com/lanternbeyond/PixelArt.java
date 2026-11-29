@@ -388,19 +388,19 @@ public final class PixelArt {
     // ------------------------------------------------------------------ enemies (32x32, facing right)
     public static Pixmap enemy(String id) {
         Pixmap p = new Pixmap(32, 32, Pixmap.Format.RGBA8888);
-        if (id.equals("rabbit")) rabbit(p); else slime(p);
+        if (id.equals("rabbit")) rabbit(p); else slime(p, id.equals("lotion"));
         outline(p, id.equals("rabbit") ? 0x2b2118 : 0x1f4a26);
         return p;
     }
 
-    private static void slime(Pixmap p) {
+    private static void slime(Pixmap p, boolean lotion) {
         for (int y = 0; y < 32; y++)
             for (int x = 0; x < 32; x++) {
                 float nx = (x + 0.5f - 16f) / 13.5f, ny = (y + 0.5f - 19.5f) / 10.5f;
                 if (nx * nx + ny * ny > 1f || y > 29) continue;
-                int col = 0x6fd45c;
-                if (ny > 0.35f) col = 0x4fb046;
-                if (nx < -0.25f && ny < -0.35f) col = 0x9aee86;
+                int col = lotion ? 0xf6d8ec : 0x6fd45c;
+                if (ny > 0.35f) col = lotion ? 0xd9a8cc : 0x4fb046;
+                if (nx < -0.25f && ny < -0.35f) col = lotion ? 0xffffff : 0x9aee86;
                 px(p, col, x, y);
             }
         r(p, 0x1a2a1a, 11, 17, 3, 4); r(p, 0x1a2a1a, 18, 17, 3, 4);

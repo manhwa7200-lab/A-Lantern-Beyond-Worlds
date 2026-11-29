@@ -57,6 +57,11 @@ public class Fighter {
             f.maxHp = f.hp = 15; f.atk = 11; f.def = 0; f.mag = 0;
             f.expReward = 8; f.goldReward = 12;
             f.dropItem = "tonic"; f.dropChance = 0.2f;
+        } else if (kind.equals("lotion")) {
+            f.name = "Lotion Slime";
+            f.maxHp = f.hp = 16; f.atk = 6; f.def = 0; f.mag = 0;
+            f.expReward = 7; f.goldReward = 10;
+            f.dropItem = "lotion"; f.dropChance = 1f;
         } else {
             f.id = "slime";
             f.name = "Forest Slime" + suffix;

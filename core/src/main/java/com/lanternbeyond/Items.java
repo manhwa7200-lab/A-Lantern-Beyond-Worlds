@@ -18,6 +18,7 @@ public final class Items {
     static {
         add("herb", "Herb", "Restores 30 HP.", HEAL_HP, 30);
         add("tonic", "Mana Tonic", "Restores 15 MP.", HEAL_MP, 15);
+        add("lotion", "Soothing Lotion", "Smells of lavender. Restores 20 HP.", HEAL_HP, 20);
         add("shipment", "Supply Shipment", "Crate of magical ingredients. Quest item.", KEY, 0);
     }
 

@@ -33,6 +33,7 @@ public class TitleScreen implements Screen {
     @Override
     public void render(float dt) {
         t += dt;
+        game.music.play("title");
         Controls c = game.controls;
         if (c.pressed(Controls.UP)) sel = (sel + items.length - 1) % items.length;
         if (c.pressed(Controls.DOWN)) sel = (sel + 1) % items.length;

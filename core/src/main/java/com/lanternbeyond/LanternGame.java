@@ -14,6 +14,7 @@ public class LanternGame extends Game {
     public Assets assets;
     public Ui ui;
     public Controls controls;
+    public Jukebox music;
     public OrthographicCamera uiCam;
     public FitViewport viewport;
     private final boolean touchUi;
@@ -29,6 +30,7 @@ public class LanternGame extends Game {
         viewport = new FitViewport(Const.W, Const.H, uiCam);
         controls = new Controls(viewport, touchUi);
         ui = new Ui(batch, assets);
+        music = new Jukebox();
         setScreen(new TitleScreen(this));
     }
 
@@ -57,6 +59,7 @@ public class LanternGame extends Game {
     @Override
     public void dispose() {
         super.dispose();
+        if (music != null) music.dispose();
         if (assets != null) assets.dispose();
         if (batch != null) batch.dispose();
     }

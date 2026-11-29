@@ -38,13 +38,15 @@ public class MenuOverlay {
             if (tap >= 0) { cursor = tap; ok = true; }
             if (ok) useItem(ids.get(cursor));
         } else if (tab == 3) {
-            if (c.pressed(Controls.UP) || c.pressed(Controls.DOWN)) cursor = 1 - cursor;
+            if (c.pressed(Controls.UP)) cursor = (cursor + 2) % 3;
+            if (c.pressed(Controls.DOWN)) cursor = (cursor + 1) % 3;
             boolean ok = c.confirm();
-            int tap = c.tapRow(Const.COL_X + 10, 44, Const.COL_W - 20, 18, 2);
+            int tap = c.tapRow(Const.COL_X + 10, 44, Const.COL_W - 20, 18, 3);
             if (tap >= 0) { cursor = tap; ok = true; }
             if (ok) {
                 if (cursor == 0) say(g.saveNow() ? "Game saved." : "Saving failed.");
-                else g.game.returnToTitle();
+                else if (cursor == 1) g.game.returnToTitle();
+                else { g.game.music.toggle(); say(g.game.music.isEnabled() ? "Music on." : "Music off."); }
             }
         }
     }
@@ -135,11 +137,11 @@ public class MenuOverlay {
     }
 
     private void drawSystem(Ui ui, float x) {
-        String[] items = { "Save Game", "Return to Title" };
-        for (int i = 0; i < 2; i++) {
+        String[] items = { "Save Game", "Return to Title", ui.a != null && g.game.music.isEnabled() ? "Music: On" : "Music: Off" };
+        for (int i = 0; i < 3; i++) {
             if (i == cursor) ui.cursor(x + 12, 44 + i * 18 + 2);
             ui.text(items[i], x + 22, 44 + i * 18, i == cursor ? Ui.WHITE : Ui.TEXT);
         }
-        ui.wrap("The game also saves automatically at key moments. Unsaved progress is lost when returning to the title.", x + 12, 100, Const.COL_W - 24, Ui.DIM);
+        ui.wrap("The game also saves automatically at key moments. Unsaved progress is lost when returning to the title.", x + 12, 110, Const.COL_W - 24, Ui.DIM);
     }
 }

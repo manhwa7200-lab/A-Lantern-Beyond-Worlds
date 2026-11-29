@@ -66,7 +66,8 @@ public class Battle {
         for (String k : kinds) if (k.equals("rabbit")) rabbits++; else slimes++;
         int si = 0, ri = 0;
         for (String k : kinds) {
-            if (k.equals("rabbit")) enemies.add(Fighter.enemy("rabbit", rabbits > 1 ? " " + (char) ('A' + ri++) : ""));
+            if (k.equals("lotion")) enemies.add(Fighter.enemy("lotion", ""));
+            else if (k.equals("rabbit")) enemies.add(Fighter.enemy("rabbit", rabbits > 1 ? " " + (char) ('A' + ri++) : ""));
             else enemies.add(Fighter.enemy("slime", slimes > 1 ? " " + (char) ('A' + si++) : ""));
         }
         for (Fighter f : party) { f.defending = false; f.flash = 0; }
@@ -208,8 +209,8 @@ public class Battle {
         for (Fighter f : party) if (f.alive()) alive.add(f);
         if (alive.isEmpty()) return;
         final Fighter t = alive.get(rng.nextInt(alive.size()));
-        if (e.id.equals("slime") && rng.nextFloat() < 0.25f) {
-            queue(e.name + " jiggles ominously. Nothing happens.", null);
+        if ((e.id.equals("slime") || e.id.equals("lotion")) && rng.nextFloat() < 0.25f) {
+            queue(e.id.equals("lotion") ? e.name + " glistens smugly. Nothing happens." : e.name + " jiggles ominously. Nothing happens.", null);
             return;
         }
         boolean dash = e.id.equals("rabbit") && rng.nextFloat() < 0.25f;

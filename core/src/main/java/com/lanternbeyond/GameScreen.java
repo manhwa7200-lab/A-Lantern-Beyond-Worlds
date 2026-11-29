@@ -102,6 +102,8 @@ public class GameScreen implements Screen {
         }
         if (bannerT > 0) bannerT -= dt;
 
+        game.music.play(mode == Mode.BATTLE ? "battle" : mode == Mode.ENDING ? "title"
+            : world.cur.id.equals("forest") ? "forest" : "village");
         Controls c = game.controls;
         switch (mode) {
             case EXPLORE: updateExplore(dt, c); break;

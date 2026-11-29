@@ -64,6 +64,9 @@ public class Story {
             .when(s -> questAtLeast(QuestState.ACCEPTED) && !s.nessaInParty)
             .onTalk(() -> nessaScene()));
         w.entities.add(new Entity("crate", "forest", 29, 4).onTalk(() -> crate()));
+        // optional side scene in the starting clearing (only once Nessa is travelling with you)
+        w.entities.add(new Entity("lotionSlime", "forest", 9, 19).art("lotion")
+            .when(s -> s.nessaInParty && !s.has("lotionDone")).onTalk(() -> lotionScene()));
     }
 
     private void buildVillage() {
@@ -101,6 +104,45 @@ public class Story {
     }
 
     // ======================================================================= scenes
+    /** Optional comedy scene: slapstick only. A Lotion Slime ruins Nessa's composure and hair. */
+    private Dialogue lotionScene() {
+        return d()
+            .narrate("A pearly, glossy slime is sunbathing on a mossy rock. It smells faintly of lavender.")
+            .say("Nessa", "Oh! A Lotion Slime! Completely harmless, famously smooth, and the natural enemy of hairstyles, outfits and dignity.")
+            .say("Theo", "Why do you know that?")
+            .say("Nessa", "Field research. Don't ask. Stay back, I'll just take a quick sample...")
+            .narrate("Nessa leans in. The Lotion Slime sneezes.")
+            .narrate("SPLORT! Nessa is coated in glossy, lavender-scented goop. Her hat slides off and her spellbook sticks firmly to her hand.")
+            .say("Nessa", "Do. Not. Say. Anything.")
+            .choice("Theo", "Say something anyway?",
+                opt("\"Your hair has never looked so shiny.\"", new Runnable() {
+                    public void run() { st.rel.add("nessa", 1); }
+                }, d().say("Nessa", "Is that a compliment or an insult? ...I'm writing it down either way.")),
+                opt("\"I'll hold your hat.\"", new Runnable() {
+                    public void run() { st.rel.add("nessa", 2); }
+                }, d().say("Nessa", "...Thank you. That was actually kind. Keep it away from the slime.")),
+                opt("Say nothing, but visibly try not to laugh.", null, d()
+                    .say("Nessa", "I can SEE you shaking, Theo.")))
+            .say("Nessa", "Right. I'm going to Spark this thing until it learns respect.")
+            .run(new Runnable() {
+                public void run() {
+                    g.startBattle(new String[] { "lotion" }, "The Lotion Slime wobbles smugly!", new Runnable() {
+                        public void run() { g.startDialogue(afterLotion()); }
+                    });
+                }
+            });
+    }
+
+    private Dialogue afterLotion() {
+        return d()
+            .say("Nessa", "...My skin has never been this smooth. I hate that I like it.")
+            .say("Theo", "Should I write 'lotion' in the field notes?")
+            .say("Nessa", "You may write 'Nessa won'. Underline it twice.")
+            .run(new Runnable() {
+                public void run() { st.set("lotionDone"); g.autosave(); }
+            });
+    }
+
     /** Scene 1: The Awakening. */
     public Dialogue intro() {
         return d()
