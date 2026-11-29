@@ -111,10 +111,15 @@ jobs:
           status=${PIPESTATUS[0]}
           echo "android_build exit status: $status"
           exit $status
-      - name: Verify APK exists
+      - name: Collect APK (verifies one was produced)
         run: |
-          find .work -name '*.apk' -print | tee .work/diag/apks.txt
+          mkdir -p apk-out .work/diag
+          find .work -name '*.apk' -not -path '*/intermediates/*' -not -path '*/tmp/*' > .work/diag/apks.txt
+          echo "APK files found:"
+          cat .work/diag/apks.txt
           test -s .work/diag/apks.txt || { echo "::error::No APK was produced"; exit 1; }
+          while read -r f; do cp "$f" "apk-out/$(basename "$f")"; done < .work/diag/apks.txt
+          ls -la apk-out
       - name: Full diagnosis (always runs)
         if: always()
         run: |
@@ -156,6 +161,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: DesperateCheats-android
-          path: |
-            .work/**/*.apk
+          path: apk-out/*.apk
           if-no-files-found: error
