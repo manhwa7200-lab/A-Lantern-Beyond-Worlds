@@ -78,9 +78,52 @@ jobs:
           fi
       - name: Configure and build APK
         run: |
+          mkdir -p .work/diag
           cp tools/ci/android.json "$PROJ/android.json"
-          "$SDK/renpy.sh" "$SDK/launcher" android_build "$PROJ" assembleRelease || \
-            "$RUNNER_TEMP/rapt.sh" build "$PROJ" release
+          set +e
+          "$SDK/renpy.sh" "$SDK/launcher" android_build "$PROJ" 2>&1 | tee .work/diag/android_build.log
+          status=${PIPESTATUS[0]}
+          echo "android_build exit status: $status"
+          exit $status
+      - name: Full diagnosis (always runs)
+        if: always()
+        run: |
+          mkdir -p .work/diag
+          {
+            echo "===== versions"
+            java -version 2>&1
+            "$SDK/lib/py3-linux-x86_64/python" --version 2>&1
+            echo "===== rapt folder"
+            ls -la "$SDK/rapt"
+            echo "===== project folder"
+            ls -la "$PROJ"
+            echo "===== android.json"
+            cat "$PROJ/android.json"
+            echo "===== keystores"
+            ls -la "$SDK/rapt"/*.keystore
+            keytool -list -keystore "$SDK/rapt/android.keystore" -storepass android 2>&1
+            echo "===== local.properties (passwords hidden)"
+            find "$SDK/rapt" "$PROJ" -maxdepth 3 -name local.properties | while read f; do
+              echo "--- $f"; sed -E 's/(password[^=]*=).*/\1***/' "$f"
+            done
+            echo "===== android sdk folder"
+            ls "$SDK/rapt/android-sdk" 2>&1
+            echo "===== apk / aab files found"
+            find "$SDK" "$PROJ" \( -name '*.apk' -o -name '*.aab' \) 2>/dev/null
+            echo "===== Ren'Py logs"
+            for f in "$PROJ/log.txt" "$PROJ/errors.txt" "$PROJ/traceback.txt" "$SDK/launcher/log.txt" "$SDK/launcher/errors.txt"; do
+              if [ -f "$f" ]; then echo "--- $f"; tail -n 60 "$f"; fi
+            done
+            echo "===== android_build options"
+            "$SDK/renpy.sh" "$SDK/launcher" android_build --help 2>&1
+          } > .work/diag/diagnose.txt 2>&1
+          cat .work/diag/diagnose.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-diagnostics
+          path: .work/diag/**
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: DesperateCheats-android
