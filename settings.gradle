@@ -1,0 +1,2 @@
+rootProject.name = 'a-lantern-beyond-worlds'
+include ':core', ':desktop', ':android'

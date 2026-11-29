@@ -1,5 +1,8 @@
-.work/
-*.rpyc
-*.rpymc
-*.bak
-__pycache__/
+build/
+.gradle/
+.idea/
+*.iml
+local.properties
+android/libs/
+android/build/
+*.apk
