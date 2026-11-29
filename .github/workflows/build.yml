@@ -72,10 +72,26 @@ jobs:
           java-version: "21"
       - name: Assemble project
         run: bash tools/ci/assemble_project.sh
-      - name: Install Android tools and signing keys
+      - name: Download Android support (RAPT)
+        run: |
+          curl -fL "https://www.renpy.org/dl/$RENPY_VERSION/renpy-$RENPY_VERSION-rapt.zip" -o .work/rapt.zip
+          unzip -q .work/rapt.zip -d "$SDK"
+          ls -la "$SDK/rapt"
+      - name: Install Android SDK
         run: |
           cd "$SDK/rapt"
-          yes | python3 android.py installsdk || yes | "$SDK/renpy.sh" launcher android_installsdk
+          yes | python3 android.py installsdk
+      - name: Use my signing key (secret ANDROID_KEYSTORE_BASE64)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$SDK/rapt/android.keystore"
+            cp "$SDK/rapt/android.keystore" "$SDK/rapt/bundle.keystore"
+            echo "Signing key installed."
+          else
+            echo "No secret found, using the key Ren'Py generated."
+          fi
       - name: Configure and build APK
         run: |
           cp tools/ci/android.json "$PROJ/android.json"
